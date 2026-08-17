@@ -17,8 +17,6 @@ from job_agent.sources.base import JobSourceAdapter
 
 @dataclass
 class SourcePolicy:
-    """Simple policy control for source governance."""
-
     allowed_sources: set[str]
     denied_sources: set[str]
 
@@ -27,10 +25,7 @@ class SourcePolicy:
 
 
 DEFAULT_POLICY = SourcePolicy(
-    allowed_sources={
-        "mycareersfuture_api",
-        "careers_gov_sg_html",
-    },
+    allowed_sources={"mycareersfuture_api", "careers_gov_sg_html"},
     denied_sources=set(),
 )
 
@@ -44,7 +39,7 @@ def _fetch_with_retry(adapter: JobSourceAdapter, request: JobSearchInput, retrie
     for attempt in range(retries + 1):
         try:
             return adapter.fetch_jobs(request)
-        except Exception as exc:  # noqa: BLE001 - intentional broad catch for resilience
+        except Exception as exc:  # noqa: BLE001
             last_error = exc
             if attempt < retries:
                 sleep(0.5 * (attempt + 1))
@@ -98,7 +93,7 @@ def run_job_search(
                     returned_count=len(source_jobs),
                 )
             )
-        except Exception as exc:  # noqa: BLE001 - source failures should not fail whole pipeline
+        except Exception as exc:  # noqa: BLE001
             source_results.append(
                 SourceFetchResult(
                     source_name=adapter.source_name,

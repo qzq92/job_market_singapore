@@ -38,10 +38,6 @@ class CareersGovSgAdapter(JobSourceAdapter):
             if not title or len(title) < 3:
                 continue
             parent_text = anchor.parent.get_text(" ", strip=True).lower() if anchor.parent else ""
-            if "career" in parent_text and "job" not in parent_text:
-                continue
-            if request.target_location.lower() not in "singapore":
-                continue
 
             url = urljoin(self.base_url, href)
             company_match = re.search(r"(ministry|agency|board|authority)", parent_text)

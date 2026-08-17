@@ -10,14 +10,10 @@ from pydantic import BaseModel, Field, HttpUrl
 
 
 class SkillContractVersion(str, Enum):
-    """Versioning for skill contracts."""
-
     V1 = "v1"
 
 
 class JobCategory(str, Enum):
-    """Normalized categories used for triage and recommendation."""
-
     SOFTWARE_ENGINEERING = "software_engineering"
     DATA_AI = "data_ai"
     PRODUCT = "product"
@@ -31,8 +27,6 @@ class JobCategory(str, Enum):
 
 
 class SeniorityLevel(str, Enum):
-    """Normalized seniority labels."""
-
     INTERN = "intern"
     JUNIOR = "junior"
     MID = "mid"
@@ -42,17 +36,22 @@ class SeniorityLevel(str, Enum):
     UNKNOWN = "unknown"
 
 
-class ResumeTriageInput(BaseModel):
-    """Input contract for resume triage skill."""
+class JobStatus(str, Enum):
+    NEW = "new"
+    APPLIED = "applied"
+    IN_PROGRESS = "in_progress"
+    NOT_INTERESTED = "not_interested"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
 
+
+class ResumeTriageInput(BaseModel):
     contract_version: SkillContractVersion = SkillContractVersion.V1
     resume_text: str = Field(min_length=1)
     target_location: str = "Singapore"
 
 
 class CandidateProfile(BaseModel):
-    """Structured output from resume triage."""
-
     contract_version: SkillContractVersion = SkillContractVersion.V1
     candidate_name: str | None = None
     inferred_seniority: SeniorityLevel = SeniorityLevel.UNKNOWN
@@ -64,18 +63,14 @@ class CandidateProfile(BaseModel):
 
 
 class JobSearchInput(BaseModel):
-    """Input contract for job search skill."""
-
     contract_version: SkillContractVersion = SkillContractVersion.V1
     target_location: str = "Singapore"
     keywords: list[str] = Field(default_factory=list)
     max_results: int = Field(default=40, ge=1, le=200)
-    include_remote: bool = True
+    include_remote: bool = False
 
 
 class SourceFetchResult(BaseModel):
-    """Source-level telemetry information."""
-
     source_name: str
     fetched_at: datetime
     status: Literal["ok", "error"]
@@ -84,8 +79,6 @@ class SourceFetchResult(BaseModel):
 
 
 class RawJobPosting(BaseModel):
-    """Raw posting as returned by source adapters."""
-
     source_name: str
     fetched_at: datetime
     title: str
@@ -99,8 +92,6 @@ class RawJobPosting(BaseModel):
 
 
 class NormalizedJobPosting(BaseModel):
-    """Normalized posting with category and derived metadata."""
-
     source_name: str
     fetched_at: datetime
     title: str
@@ -116,16 +107,12 @@ class NormalizedJobPosting(BaseModel):
 
 
 class JobSearchOutput(BaseModel):
-    """Output contract for job search skill."""
-
     contract_version: SkillContractVersion = SkillContractVersion.V1
     jobs: list[NormalizedJobPosting] = Field(default_factory=list)
     source_results: list[SourceFetchResult] = Field(default_factory=list)
 
 
 class JobMatchScore(BaseModel):
-    """Score breakdown used for explainability."""
-
     skills_match: float = Field(ge=0, le=1)
     category_match: float = Field(ge=0, le=1)
     seniority_match: float = Field(ge=0, le=1)
@@ -135,8 +122,6 @@ class JobMatchScore(BaseModel):
 
 
 class RankedJobRecommendation(BaseModel):
-    """Single ranked recommendation."""
-
     rank: int = Field(ge=1)
     title: str
     company: str
@@ -150,8 +135,6 @@ class RankedJobRecommendation(BaseModel):
 
 
 class JobMatchInput(BaseModel):
-    """Input contract for ranking skill."""
-
     contract_version: SkillContractVersion = SkillContractVersion.V1
     candidate_profile: CandidateProfile
     jobs: list[NormalizedJobPosting]
@@ -159,26 +142,40 @@ class JobMatchInput(BaseModel):
 
 
 class JobMatchOutput(BaseModel):
-    """Output contract for ranking skill."""
-
     contract_version: SkillContractVersion = SkillContractVersion.V1
     recommendations: list[RankedJobRecommendation] = Field(default_factory=list)
 
 
-class OrchestratorInput(BaseModel):
-    """Input payload for the single orchestrator agent."""
+class StoredJob(BaseModel):
+    """Job record persisted in the local JSON store."""
+    id: str
+    source_name: str
+    fetched_at: datetime
+    title: str
+    company: str
+    location: str
+    url: str
+    posted_at: datetime | None = None
+    description: str = ""
+    tags: list[str] = Field(default_factory=list)
+    category: JobCategory = JobCategory.OTHER
+    seniority: SeniorityLevel = SeniorityLevel.UNKNOWN
+    status: JobStatus = JobStatus.NEW
+    ai_score: int | None = None
+    ai_rationale: str = ""
+    scraped_at: datetime | None = None
 
+
+class OrchestratorInput(BaseModel):
     resume_path: str
     target_location: str = "Singapore"
     max_results: int = Field(default=40, ge=1, le=200)
     top_n: int = Field(default=10, ge=1, le=50)
-    include_remote: bool = True
+    include_remote: bool = False
     output_json_path: str | None = None
 
 
 class OrchestratorOutput(BaseModel):
-    """Complete output payload from orchestrator."""
-
     candidate_profile: CandidateProfile
     search_output: JobSearchOutput
     match_output: JobMatchOutput

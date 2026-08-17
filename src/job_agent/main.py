@@ -1,57 +1,55 @@
-"""CLI entrypoint for the single multi-skill job agent."""
+"""UI entrypoint for the Streamlit dashboard."""
 
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
+from pathlib import Path
 
-from job_agent.agent.orchestrator import output_to_json, output_to_text, run_agent
-from job_agent.models.contracts import OrchestratorInput
+from dotenv import load_dotenv
 
+if sys.platform == "win32":
+    # Remove SSLKEYLOGFILE if set (typically by Avast antivirus)
+    # This variable points to an antivirus proxy and breaks OpenSSL initialization
+    if "SSLKEYLOGFILE" in os.environ:
+        del os.environ["SSLKEYLOGFILE"]
+
+    # Force Python's OpenSSL to initialize first by importing ssl and accessing
+    # OPENSSL_VERSION. This establishes the applink before C++ bindings load.
+    import ssl
+    import _ssl
+    _ = _ssl.OPENSSL_VERSION
+    _ = ssl.OPENSSL_VERSION  # Force initialization
+
+    # Let requests/urllib3 verify certificates against the Windows certificate
+    # store. This keeps Avast/corporate TLS inspection roots trusted without
+    # disabling certificate verification.
+    import truststore
+    truststore.inject_into_ssl()
+
+load_dotenv()
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="job-agent",
-        description="Find latest Singapore jobs and rank them against a resume.",
+        description="Launch the SG jobs Streamlit dashboard.",
     )
-    parser.add_argument("--resume", required=True, help="Path to resume file (.txt or .md)")
-    parser.add_argument("--target-location", default="Singapore", help="Target location filter")
-    parser.add_argument("--max-results", type=int, default=40, help="Maximum jobs to evaluate")
-    parser.add_argument("--top-n", type=int, default=10, help="Number of recommendations to return")
-    parser.add_argument(
-        "--exclude-remote",
-        action="store_true",
-        help="Exclude remote jobs from search results",
-    )
-    parser.add_argument("--json", action="store_true", help="Print JSON output")
-    parser.add_argument("--output-json-path", help="Optional file path to persist full JSON output")
+    parser.add_argument("--dashboard", action="store_true", help="Legacy flag. Dashboard launches by default.")
     return parser
 
 
 def main() -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    parser.parse_args()
+    return _launch_dashboard()
 
-    try:
-        result = run_agent(
-            OrchestratorInput(
-                resume_path=args.resume,
-                target_location=args.target_location,
-                max_results=args.max_results,
-                top_n=args.top_n,
-                include_remote=not args.exclude_remote,
-                output_json_path=args.output_json_path,
-            )
-        )
-    except Exception as exc:  # noqa: BLE001 - CLI should show actionable errors
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
 
-    if args.json:
-        print(output_to_json(result))
-    else:
-        print(output_to_text(result))
-    return 0
+def _launch_dashboard() -> int:
+    """Launch the Streamlit dashboard app."""
+    app_path = Path(__file__).parent / "dashboard" / "app.py"
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app_path)])
 
 
 if __name__ == "__main__":

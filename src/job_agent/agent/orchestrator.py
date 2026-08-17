@@ -22,7 +22,7 @@ def _read_resume_text(resume_path: str) -> str:
     if not path.exists():
         raise FileNotFoundError(f"Resume file does not exist: {resume_path}")
     if path.suffix.lower() not in {".txt", ".md"}:
-        raise ValueError("Only .txt and .md resumes are currently supported in this MVP.")
+        raise ValueError("Only .txt and .md resumes are currently supported.")
     return path.read_text(encoding="utf-8")
 
 
@@ -55,7 +55,9 @@ def run_agent(input_data: OrchestratorInput) -> OrchestratorOutput:
     )
 
     if input_data.output_json_path:
-        Path(input_data.output_json_path).write_text(output.model_dump_json(indent=2), encoding="utf-8")
+        Path(input_data.output_json_path).write_text(
+            output.model_dump_json(indent=2), encoding="utf-8"
+        )
 
     return output
 
@@ -86,18 +88,15 @@ def output_to_text(output: OrchestratorOutput) -> str:
         return "\n".join(lines)
 
     for rec in recommendations:
-        lines.extend(
-            [
-                f"{rec.rank}. {rec.title} @ {rec.company}",
-                f"   Category: {rec.category.value} | Location: {rec.location} | Source: {rec.source_name}",
-                f"   Score: {rec.score.total_score:.2f} | URL: {rec.url}",
-                f"   Why: {rec.rationale}",
-            ]
-        )
+        lines.extend([
+            f"{rec.rank}. {rec.title} @ {rec.company}",
+            f"   Category: {rec.category.value} | Location: {rec.location} | Source: {rec.source_name}",
+            f"   Score: {rec.score.total_score:.2f} | URL: {rec.url}",
+            f"   Why: {rec.rationale}",
+        ])
 
     return "\n".join(lines)
 
 
 def output_to_json(output: OrchestratorOutput) -> str:
-    """Render JSON result as string."""
     return json.dumps(output.model_dump(mode="json"), indent=2)

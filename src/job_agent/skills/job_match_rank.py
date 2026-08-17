@@ -81,23 +81,21 @@ def run_job_match_rank(input_data: JobMatchInput) -> JobMatchOutput:
             f"Category={job.category.value}, skills overlap={breakdown.skills_match:.2f}, "
             f"seniority fit={breakdown.seniority_match:.2f}, location fit={breakdown.location_match:.2f}."
         )
-        ranked.append(
-            (
-                total,
-                RankedJobRecommendation(
-                    rank=1,
-                    title=job.title,
-                    company=job.company,
-                    category=job.category,
-                    location=job.location,
-                    url=job.url,
-                    posted_at=job.posted_at,
-                    source_name=job.source_name,
-                    score=breakdown,
-                    rationale=rationale,
-                ),
-            )
-        )
+        ranked.append((
+            total,
+            RankedJobRecommendation(
+                rank=1,
+                title=job.title,
+                company=job.company,
+                category=job.category,
+                location=job.location,
+                url=job.url,
+                posted_at=job.posted_at,
+                source_name=job.source_name,
+                score=breakdown,
+                rationale=rationale,
+            ),
+        ))
 
     ranked.sort(key=lambda item: item[0], reverse=True)
     recommendations: list[RankedJobRecommendation] = []

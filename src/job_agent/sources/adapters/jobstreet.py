@@ -18,7 +18,6 @@ class JobStreetAdapter(JobSourceAdapter):
 
     @staticmethod
     def is_enabled() -> bool:
-        """Return true only when JobStreet is explicitly enabled."""
         return os.getenv("JOBSTREET_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
 
     def fetch_jobs(self, request: JobSearchInput) -> list[RawJobPosting]:

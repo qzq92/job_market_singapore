@@ -9,21 +9,11 @@ from job_agent.models.contracts import JobCategory, NormalizedJobPosting, RawJob
 
 CATEGORY_KEYWORDS: dict[JobCategory, set[str]] = {
     JobCategory.SOFTWARE_ENGINEERING: {
-        "software engineer",
-        "developer",
-        "backend",
-        "frontend",
-        "full stack",
-        "devops",
-        "sre",
+        "software engineer", "developer", "backend", "frontend",
+        "full stack", "devops", "sre",
     },
     JobCategory.DATA_AI: {
-        "data",
-        "machine learning",
-        "ai",
-        "ml",
-        "analytics",
-        "scientist",
+        "data", "machine learning", "ai", "ml", "analytics", "scientist",
     },
     JobCategory.PRODUCT: {"product manager", "product owner", "product"},
     JobCategory.DESIGN: {"designer", "ux", "ui", "product design"},
@@ -46,17 +36,14 @@ SENIORITY_KEYWORDS: dict[SeniorityLevel, set[str]] = {
 
 
 def _to_lower_blob(raw: RawJobPosting) -> str:
-    return " ".join(
-        [
-            raw.title.lower(),
-            raw.description.lower(),
-            " ".join(tag.lower() for tag in raw.tags),
-        ]
-    )
+    return " ".join([
+        raw.title.lower(),
+        raw.description.lower(),
+        " ".join(tag.lower() for tag in raw.tags),
+    ])
 
 
 def classify_category(raw: RawJobPosting) -> JobCategory:
-    """Infer a normalized category from posting text."""
     blob = _to_lower_blob(raw)
     for category, keywords in CATEGORY_KEYWORDS.items():
         if any(keyword in blob for keyword in keywords):
@@ -65,7 +52,6 @@ def classify_category(raw: RawJobPosting) -> JobCategory:
 
 
 def classify_seniority(raw: RawJobPosting) -> SeniorityLevel:
-    """Infer a normalized seniority from posting text."""
     blob = _to_lower_blob(raw)
     for seniority, keywords in SENIORITY_KEYWORDS.items():
         if any(keyword in blob for keyword in keywords):
@@ -74,14 +60,12 @@ def classify_seniority(raw: RawJobPosting) -> SeniorityLevel:
 
 
 def is_recent(posted_at: datetime | None, max_age_days: int = 30) -> bool:
-    """Return true if post date is within configured recency window."""
     if posted_at is None:
         return True
     return (datetime.now(timezone.utc) - posted_at).days <= max_age_days
 
 
 def normalize_jobs(raw_jobs: list[RawJobPosting], max_age_days: int = 30) -> list[NormalizedJobPosting]:
-    """Normalize and classify raw jobs, excluding stale entries."""
     normalized: list[NormalizedJobPosting] = []
     for raw in raw_jobs:
         if not is_recent(raw.posted_at, max_age_days=max_age_days):

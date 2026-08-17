@@ -81,7 +81,9 @@ class MyCareersFutureAdapter(JobSourceAdapter):
                 elif isinstance(skill, str):
                     tags.append(skill)
 
-            posted_at = _parse_datetime(item.get("newPostingDate") or item.get("postedDate") or item.get("updatedAt"))
+            posted_at = _parse_datetime(
+                item.get("newPostingDate") or item.get("postedDate") or item.get("updatedAt")
+            )
             is_remote = "remote" in (description.lower() + " " + location.lower())
             if not request.include_remote and is_remote:
                 continue

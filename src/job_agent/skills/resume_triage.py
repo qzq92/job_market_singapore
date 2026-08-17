@@ -9,25 +9,9 @@ from job_agent.pipeline.normalization import CATEGORY_KEYWORDS, SENIORITY_KEYWOR
 
 
 KNOWN_SKILLS = {
-    "python",
-    "java",
-    "javascript",
-    "typescript",
-    "sql",
-    "aws",
-    "gcp",
-    "azure",
-    "docker",
-    "kubernetes",
-    "react",
-    "node.js",
-    "machine learning",
-    "pytorch",
-    "tensorflow",
-    "tableau",
-    "power bi",
-    "excel",
-    "git",
+    "python", "java", "javascript", "typescript", "sql", "aws", "gcp",
+    "azure", "docker", "kubernetes", "react", "node.js", "machine learning",
+    "pytorch", "tensorflow", "tableau", "power bi", "excel", "git",
 }
 
 

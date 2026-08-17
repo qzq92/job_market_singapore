@@ -15,4 +15,3 @@ class JobSourceAdapter(ABC):
     @abstractmethod
     def fetch_jobs(self, request: JobSearchInput) -> list[RawJobPosting]:
         """Fetch and return raw jobs for the given request."""
-
