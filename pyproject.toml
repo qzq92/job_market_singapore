@@ -4,14 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "job-market-singapore-agent"
-version = "0.1.0"
-description = "Single multi-skill agent for Singapore job discovery and resume matching."
+version = "0.2.0"
+description = "Single multi-skill agent for Singapore job discovery and resume matching with Streamlit dashboard."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "beautifulsoup4>=4.12.0",
+  "fpdf2>=2.8.0",
+  "litellm>=1.40.0",
   "pydantic>=2.8.0",
+  "python-dotenv>=1.0.0",
   "requests>=2.32.0",
+  "streamlit>=1.35.0",
+  "truststore>=0.10.0",
 ]
 
 [project.scripts]

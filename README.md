@@ -1,105 +1,191 @@
 # job_market_singapore
 
-Single Python CLI agent that combines multiple skills to:
+Single Python agent that combines multiple skills to:
 - triage a resume into structured candidate signals,
 - search latest Singapore job postings from multiple sources,
 - classify each posting into a normalized job category,
-- rank and recommend the most relevant jobs with URL and rationale.
+- score and rank jobs with AI (0-100) using LiteLLM,
+- generate tailored resumes and cover letters as PDFs,
+- track application status with a Streamlit web dashboard.
 
 ## Architecture
 
-The project uses one orchestrator agent with three internal skills:
-1. `resume_triage_skill` - extracts profile signals from resume text
-2. `job_search_sg_skill` - fetches latest jobs via source adapters
-3. `job_match_rank_skill` - computes explainable relevance ranking
-
-The source layer is adapter-based and policy-driven so you can allow/deny
-specific sources without changing skill code.
-
-## Project structure
+The project uses one orchestrator agent with skills and a Streamlit UI:
 
 ```text
 src/job_agent/
-  agent/orchestrator.py
+  main.py                         # UI entrypoint (launches Streamlit dashboard)
+  agent/orchestrator.py           # Single agent flow
   skills/
-    resume_triage.py
-    job_search_sg.py
-    job_match_rank.py
+    resume_triage.py              # Profile extraction
+    job_search_sg.py              # Multi-source scraping
+    job_match_rank.py             # Keyword-based ranking
+    job_scorer.py                 # AI scoring (0-100) via LiteLLM
+    resume_generator.py           # AI resume/cover letter + PDF generation
   sources/
     base.py
     adapters/
       mycareersfuture.py
       careers_gov_sg.py
-      jobstreet.py
+      jobstreet.py                # Via Apify (config-gated)
   pipeline/normalization.py
   models/contracts.py
+  store/json_store.py             # Local JSON file persistence
+  lifecycle/manager.py            # Expire stale jobs, status tracking
+  dashboard/
+    app.py                        # Streamlit entry
+    pages/
+      dashboard.py                # Job listing + filters + actions
+      profile.py                  # Resume upload + profile display
+      documents.py                # Generated PDF library
 ```
 
-## Setup
+## Storage (No Database)
 
-1. Create and activate a Python 3.11+ virtual environment.
-2. Install the package:
+All state lives in a local `data/` folder (gitignored):
+- `data/jobs.json` - scraped job listings with status and scores
+- `data/profile.json` - parsed resume / candidate profile
+- `data/documents/` - generated PDF resumes and cover letters
+
+## How It Works
+
+1. **Profile setup**
+   - You upload a resume (`.txt` or `.md`) in the Profile page.
+   - `resume_triage` extracts skills, seniority, and preferred job keywords.
+   - Parsed profile is saved into `data/profile.json`.
+
+2. **Job ingestion**
+   - Dashboard "Scrape New Jobs" calls `job_search_sg`.
+   - Active sources fetch Singapore postings:
+     - MyCareersFuture
+     - Careers@Gov
+     - JobStreet (only if Apify vars are enabled)
+   - Jobs are normalized, categorized, deduplicated, and stored in `data/jobs.json`.
+
+3. **Scoring and ranking**
+   - "Score Unscored Jobs" evaluates each job against your profile.
+   - If LLM keys are set, LiteLLM returns AI score + rationale.
+   - If not, fallback keyword scoring is used.
+   - Scores and rationales are persisted in `data/jobs.json`.
+
+4. **Application tracking**
+   - You can set status buckets (`new`, `applied`, `in_progress`, `not_interested`, `rejected`, `expired`) directly in the dashboard.
+   - "Expire Stale" marks old jobs as `expired`.
+
+5. **Document generation**
+   - In Documents page, choose a scored job.
+   - Generate tailored resume / cover letter PDFs.
+   - Files are written to `data/documents/`.
+
+## Startup Procedure
+
+### 1) Install dependencies
+
+This project uses [uv](https://docs.astral.sh/uv/) for fast dependency management.
 
 ```bash
-pip install -e .
+uv sync
+```
+*(Alternatively, you can use `uv venv` and `uv pip install -e .`)*
+
+### 2) Create a `.env` file
+
+Create a `.env` file in the project root. Nothing is required to start the UI and scrape MyCareersFuture / Careers@Gov. Fill in keys only for the features you want.
+
+```dotenv
+# --- JobStreet via Apify (optional; leave disabled if unused) ---
+JOBSTREET_ENABLED=false
+APIFY_API_TOKEN=
+APIFY_JOBSTREET_ACTOR_ID=
+
+# --- LLM for AI scoring and resume/cover letter generation (optional) ---
+# Option A: Perplexity
+LITELLM_MODEL=perplexity/sonar
+PERPLEXITY_API_KEY=
+
+# Option B: OpenAI
+# LITELLM_MODEL=gpt-4o-mini
+# OPENAI_API_KEY=
+
+# Option C: Anthropic
+# LITELLM_MODEL=claude-sonnet-4-20250514
+# ANTHROPIC_API_KEY=
+
+# Option D: local Ollama (no cloud API key)
+# LITELLM_MODEL=ollama/llama3.1
+# OLLAMA_API_BASE=http://localhost:11434
+
+# --- Optional overrides ---
+DATA_DIR=./data
+MAX_SCRAPE_RESULTS=100
+SCORE_THRESHOLD=50
 ```
 
-3. (Optional) copy `.env.example` to `.env` and fill keys for future adapters.
+| Variable | Required? | Purpose |
+|---|---|---|
+| `JOBSTREET_ENABLED` | No (default `false`) | Set to `true` to include JobStreet in scrapes |
+| `APIFY_API_TOKEN` | Only if JobStreet is enabled | Apify API token |
+| `APIFY_JOBSTREET_ACTOR_ID` | Only if JobStreet is enabled | Apify actor id (e.g. `username/actor-name`) |
+| `LITELLM_MODEL` | No | Model id. Use `perplexity/sonar`, `gpt-4o-mini`, a Claude model, or `ollama/<model>` |
+| `PERPLEXITY_API_KEY` | For AI features if using Perplexity | Enables AI scoring and PDF generation via Perplexity |
+| `OPENAI_API_KEY` | For AI features if using OpenAI | Enables AI scoring and PDF generation |
+| `ANTHROPIC_API_KEY` | For AI features if using Anthropic | Use instead of `OPENAI_API_KEY` when `LITELLM_MODEL` is a Claude model |
+| `OLLAMA_API_BASE` | No (default `http://localhost:11434`) | Ollama server URL when using `ollama/...` models |
+| `DATA_DIR` | No (default `./data`) | Local folder for jobs, profile, and PDFs |
+| `MAX_SCRAPE_RESULTS` | No (default `100`) | Cap on jobs fetched per scrape |
+| `SCORE_THRESHOLD` | No (default `50`) | Suggested minimum score for prioritizing jobs |
 
-## CLI usage
+**Perplexity:** set `LITELLM_MODEL=perplexity/sonar` and `PERPLEXITY_API_KEY` from [Perplexity API settings](https://www.perplexity.ai/settings/api). Use `perplexity/sonar-pro` for a stronger model.
 
-Input resumes are currently supported in `.txt` or `.md` format for the MVP.
+Without a cloud LLM key or Ollama, scraping still works and scoring falls back to keywords. Without Apify vars, JobStreet is skipped and the other sources still run.
+
+### 3) Start the app
+
+Run the dashboard using `uv run`:
 
 ```bash
-job-agent --resume ./tests/fixtures/sample_resume.txt --top-n 5
+uv run python -m job_agent.main
+```
+*(Or simply `uv run job-agent`)*
+
+This starts Streamlit and opens the app in your browser.
+
+### 4) First-run flow in UI
+
+1. Go to **Profile** page and upload your resume.
+2. Go to **Dashboard** page and click **Scrape New Jobs**.
+3. Click **Score Unscored Jobs**.
+4. (Optional) Click **Expire Stale** to clean old jobs.
+5. Go to **Documents** page to generate tailored PDFs.
+
+## Usage
+
+### Web Dashboard (recommended)
+
+```bash
+uv run python -m job_agent.main
 ```
 
-Optional flags:
-- `--target-location Singapore`
-- `--max-results 40`
-- `--exclude-remote`
-- `--json`
-- `--output-json-path ./output.json`
+This launches a Streamlit app in your browser with:
+- Job listing with status buckets (New, Applied, In Progress, etc.)
+- Full-text search + source/score/date filters
+- One-click scrape, score, and expire actions
+- Resume upload with auto-parsing
+- AI-generated tailored resumes and cover letters (PDF)
 
-## Example output
+## Sources
 
-- Candidate seniority and inferred categories
-- Source health per adapter (ok/error and item counts)
-- Ranked recommendations with:
-  - category
-  - source name
-  - URL
-  - score breakdown and rationale
-
-## Source governance and reliability
-
-Best practices implemented:
-- strict typed contracts (Pydantic) between all skills
-- per-source policy allow/deny controls
-- retry-with-backoff and graceful partial failure
-- source attribution metadata (`source_name`, `fetched_at`, URL)
-- deduplication by canonical URL
-- explainable ranking score components
-
-Current default sources:
-- MyCareersFuture (API-style integration)
+Default active sources:
+- MyCareersFuture (API integration)
 - Careers@Gov (public page extraction)
 
-JobStreet note:
-- JobStreet is **disabled by default** and only runs when explicitly enabled
-  through Apify.
-- Required environment variables:
-  - `JOBSTREET_ENABLED=true`
-  - `APIFY_API_TOKEN=<your_apify_token>`
-  - `APIFY_JOBSTREET_ACTOR_ID=<actor_id_or_username_actor_name>`
-- The adapter calls Apify's actor run API and consumes returned dataset items.
+Config-gated:
+- JobStreet via Apify actor (requires `JOBSTREET_ENABLED=true` + Apify credentials)
 
 ## Testing
 
-Run tests:
-
 ```bash
-pytest
+uv run pytest
 ```
 
 Test suite includes:
